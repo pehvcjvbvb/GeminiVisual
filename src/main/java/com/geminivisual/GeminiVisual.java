@@ -161,7 +161,8 @@ public class GeminiVisual implements ClientModInitializer {
         matrices.push();
         matrices.translate(px, py, pz);
 
-        VertexConsumer buffer = consumers.getBuffer(RenderLayers.getDebugQuads());
+        VertexConsumer buffer = consumers.getBuffer(RenderLayers.debugQuads());
+        
         Matrix4f mat = matrices.peek().getPositionMatrix();
 
         float headY = client.player.getStandingEyeHeight() + 0.28f;
