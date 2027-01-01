@@ -145,7 +145,9 @@ public class GeminiVisual implements ClientModInitializer {
                     int percent = Math.max(0, Math.round((remaining * 100f) / maxDamage));
 
                     int color = 0xFF55FF55;
-                    if (percent  14) name = name.substring(0, 14) + "..";
+                    if (percent  14) {
+                    name = name.substring(0, 14) + "..";
+                }
                 context.drawTextWithShadow(client.textRenderer, name, x + 6, y + 4, 0xFFFFFFFF);
 
                 float hp = Math.min(target.getHealth(), target.getMaxHealth());
