@@ -11,10 +11,12 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.render.RenderTickCounter;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
+import org.lwjgl.glfw.GLFW;
 
 public class GeminiVisual implements ClientModInitializer {
 
@@ -23,9 +25,11 @@ public class GeminiVisual implements ClientModInitializer {
     public static boolean watermark = true;
     public static boolean nightMode = false;
 
+    private static boolean rightShiftPressed = false;
+
     @Override
     public void onInitializeClient() {
-        // Кнопка открытия меню в левом верхнем углу инвентаря (для телефона / FCL)
+        // 1. Кнопка открытия меню в инвентаре (оставляем как есть)
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (screen instanceof InventoryScreen) {
                 Screens.getButtons(screen).add(
@@ -38,6 +42,17 @@ public class GeminiVisual implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null || client.world == null) return;
+
+            // 2. Открытие и закрытие меню по кнопке Right Shift
+            boolean isDown = InputUtil.isKeyPressed(client.getWindow().getHandle(), GLFW.GLFW_KEY_RIGHT_SHIFT);
+            if (isDown && !rightShiftPressed) {
+                if (client.currentScreen == null) {
+                    client.setScreen(new VisualScreen());
+                } else if (client.currentScreen instanceof VisualScreen) {
+                    client.setScreen(null);
+                }
+            }
+            rightShiftPressed = isDown;
 
             // Fullbright (через яркость гаммы)
             if (fullbright) {
