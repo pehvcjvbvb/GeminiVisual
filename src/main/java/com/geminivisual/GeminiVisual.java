@@ -32,6 +32,9 @@ import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class GeminiVisual implements ClientModInitializer {
 
     public static boolean fullbright = true;
@@ -41,6 +44,7 @@ public class GeminiVisual implements ClientModInitializer {
     public static boolean nightMode = false;
     public static boolean showCoords = true;
     public static boolean showArmor = true;
+    public static boolean keystrokes = true;
 
     public static int accessoryIndex = 1;
     private static final String[] ACCESSORY_NAMES = {"Off", "China Hat", "Halo", "Orbs"};
@@ -54,6 +58,11 @@ public class GeminiVisual implements ClientModInitializer {
     private static LivingEntity lastTarget = null;
     private static long lastTargetTime = 0L;
     private static float animatedHp = 0f;
+
+    private static final List<Long> leftClicks = new ArrayList<>();
+    private static final List<Long> rightClicks = new ArrayList<>();
+    private static boolean wasLeftDown = false;
+    private static boolean wasRightDown = false;
 
     public static int getAccentColor() {
         return THEME_COLORS[themeIndex];
@@ -110,6 +119,19 @@ public class GeminiVisual implements ClientModInitializer {
             if (nightMode) {
                 client.world.getLevelProperties().setTimeOfDay(18000L);
             }
+
+            long now = System.currentTimeMillis();
+            boolean leftDown = client.options.attackKey.isPressed();
+            boolean rightDown = client.options.useKey.isPressed();
+
+            if (leftDown && !wasLeftDown) leftClicks.add(now);
+            if (rightDown && !wasRightDown) rightClicks.add(now);
+
+            wasLeftDown = leftDown;
+            wasRightDown = rightDown;
+
+            leftClicks.removeIf(t -> now - t > 1000L);
+            rightClicks.removeIf(t -> now - t > 1000L);
         });
 
         HudRenderCallback.EVENT.register(this::renderHud);
@@ -139,7 +161,7 @@ public class GeminiVisual implements ClientModInitializer {
         matrices.push();
         matrices.translate(px, py, pz);
 
-        VertexConsumer buffer = consumers.getBuffer(RenderLayers.debugQuads());
+        VertexConsumer buffer = consumers.getBuffer(RenderLayers.getDebugQuads());
         Matrix4f mat = matrices.peek().getPositionMatrix();
 
         float headY = client.player.getStandingEyeHeight() + 0.28f;
@@ -149,7 +171,7 @@ public class GeminiVisual implements ClientModInitializer {
             float height = 0.30f;
             int segments = 32;
 
-            for (int i = 0; i != segments; i++) {
+            for (int i = 0; i < segments; i++) {
                 double a1 = (2.0 * Math.PI * i) / segments;
                 double a2 = (2.0 * Math.PI * (i + 1)) / segments;
 
@@ -170,7 +192,7 @@ public class GeminiVisual implements ClientModInitializer {
             float outerR = 0.32f;
             int segments = 36;
 
-            for (int i = 0; i != segments; i++) {
+            for (int i = 0; i < segments; i++) {
                 double a1 = (2.0 * Math.PI * i) / segments;
                 double a2 = (2.0 * Math.PI * (i + 1)) / segments;
 
@@ -194,31 +216,31 @@ public class GeminiVisual implements ClientModInitializer {
             float orbitR = 0.72f;
             float s = 0.065f;
 
-            for (int orb = 0; orb != 3; orb++) {
+            for (int orb = 0; orb < 3; orb++) {
                 double angle = baseAngle + (orb * Math.PI * 2.0 / 3.0);
                 float ox = (float) (Math.cos(angle) * orbitR);
                 float oz = (float) (Math.sin(angle) * orbitR);
                 float oy = 1.05f + (float) Math.sin(angle * 2.0) * 0.18f;
 
+                buffer.vertex(mat, ox - s, oy - s, oz - s).color(r, g, b, 220);
                 buffer.vertex(mat, ox - s, oy + s, oz - s).color(r, g, b, 220);
                 buffer.vertex(mat, ox + s, oy + s, oz - s).color(r, g, b, 220);
-                buffer.vertex(mat, ox + s, oy + s, oz + s).color(r, g, b, 220);
-                buffer.vertex(mat, ox - s, oy + s, oz + s).color(r, g, b, 220);
+                buffer.vertex(mat, ox + s, oy - s, oz - s).color(r, g, b, 220);
 
-                buffer.vertex(mat, ox - s, oy - s, oz - s).color(r, g, b, 150);
-                buffer.vertex(mat, ox + s, oy - s, oz - s).color(r, g, b, 150);
-                buffer.vertex(mat, ox + s, oy - s, oz + s).color(r, g, b, 150);
                 buffer.vertex(mat, ox - s, oy - s, oz + s).color(r, g, b, 150);
-
-                buffer.vertex(mat, ox - s, oy - s, oz + s).color(r, g, b, 190);
-                buffer.vertex(mat, ox + s, oy - s, oz + s).color(r, g, b, 190);
-                buffer.vertex(mat, ox + s, oy + s, oz + s).color(r, g, b, 190);
-                buffer.vertex(mat, ox - s, oy + s, oz + s).color(r, g, b, 190);
+                buffer.vertex(mat, ox + s, oy - s, oz + s).color(r, g, b, 150);
+                buffer.vertex(mat, ox + s, oy + s, oz + s).color(r, g, b, 150);
+                buffer.vertex(mat, ox - s, oy + s, oz + s).color(r, g, b, 150);
 
                 buffer.vertex(mat, ox - s, oy - s, oz - s).color(r, g, b, 190);
+                buffer.vertex(mat, ox - s, oy - s, oz + s).color(r, g, b, 190);
+                buffer.vertex(mat, ox - s, oy + s, oz + s).color(r, g, b, 190);
+                buffer.vertex(mat, ox - s, oy + s, oz - s).color(r, g, b, 190);
+
                 buffer.vertex(mat, ox + s, oy - s, oz - s).color(r, g, b, 190);
                 buffer.vertex(mat, ox + s, oy + s, oz - s).color(r, g, b, 190);
-                buffer.vertex(mat, ox - s, oy + s, oz - s).color(r, g, b, 190);
+                buffer.vertex(mat, ox + s, oy + s, oz + s).color(r, g, b, 190);
+                buffer.vertex(mat, ox + s, oy - s, oz + s).color(r, g, b, 190);
             }
         }
 
@@ -254,6 +276,9 @@ public class GeminiVisual implements ClientModInitializer {
             context.drawTextWithShadow(client.textRenderer, coords, 11, yOffset + 3, accent);
         }
 
+        if (keystrokes) {
+            renderKeystrokes(context, client, accent);
+        }
         if (showArmor) {
             EquipmentSlot[] slots = {
                     EquipmentSlot.HEAD,
@@ -350,7 +375,7 @@ public class GeminiVisual implements ClientModInitializer {
         float maxHp = target.getMaxHealth();
         float abs = target.getAbsorptionAmount();
 
-        animatedHp = animatedHp + (hp - animatedHp) * 0.15f;
+        animatedHp += (hp - animatedHp) * 0.15f;
 
         String hpStr = String.format("%.1f", hp);
         if (abs != 0f) {
@@ -397,5 +422,54 @@ public class GeminiVisual implements ClientModInitializer {
                 itemX += 18;
             }
         }
+    }
+
+    private void renderKeystrokes(DrawContext context, MinecraftClient client, int accent) {
+        int startX = 6;
+        int startY = (watermark ? 23 : 6) + (showCoords ? 18 : 0);
+        int size = 20;
+        int gap = 2;
+
+        drawKey(context, client, "W", startX + size + gap, startY, size, size, client.options.forwardKey.isPressed(), accent);
+        drawKey(context, client, "A", startX, startY + size + gap, size, size, client.options.leftKey.isPressed(), accent);
+        drawKey(context, client, "S", startX + size + gap, startY + size + gap, size, size, client.options.backKey.isPressed(), accent);
+        drawKey(context, client, "D", startX + (size + gap) * 2, startY + size + gap, size, size, client.options.rightKey.isPressed(), accent);
+
+        int mouseW = (size * 3 + gap * 2 - gap) / 2;
+        int mouseY = startY + (size + gap) * 2;
+        drawMouseKey(context, client, "LMB", leftClicks.size(), startX, mouseY, mouseW, 22, client.options.attackKey.isPressed(), accent);
+        drawMouseKey(context, client, "RMB", rightClicks.size(), startX + mouseW + gap, mouseY, mouseW, 22, client.options.useKey.isPressed(), accent);
+
+        int spaceW = size * 3 + gap * 2;
+        int spaceY = mouseY + 22 + gap;
+        drawKey(context, client, "SPACE", startX, spaceY, spaceW, 14, client.options.jumpKey.isPressed(), accent);
+    }
+
+    private void drawKey(DrawContext context, MinecraftClient client, String label, int x, int y, int w, int h, boolean pressed, int accent) {
+        int bg = pressed ? ((accent & 0x00FFFFFF) | 0x88000000) : 0x90000000;
+        int textColor = pressed ? 0xFFFFFFFF : 0xFFCCCCCC;
+
+        context.fill(x, y, x + w, y + h, bg);
+        if (pressed) {
+            context.fill(x, y + h - 2, x + w, y + h, accent);
+        }
+
+        int textW = client.textRenderer.getWidth(label);
+        context.drawTextWithShadow(client.textRenderer, label, x + (w - textW) / 2, y + (h - 8) / 2, textColor);
+    }
+
+    private void drawMouseKey(DrawContext context, MinecraftClient client, String label, int cps, int x, int y, int w, int h, boolean pressed, int accent) {
+        int bg = pressed ? ((accent & 0x00FFFFFF) | 0x88000000) : 0x90000000;
+        context.fill(x, y, x + w, y + h, bg);
+        if (pressed) {
+            context.fill(x, y + h - 2, x + w, y + h, accent);
+        }
+
+        int labelW = client.textRenderer.getWidth(label);
+        context.drawTextWithShadow(client.textRenderer, label, x + (w - labelW) / 2, y + 3, 0xFFFFFFFF);
+
+        String cpsText = cps + " CPS";
+        int cpsW = client.textRenderer.getWidth(cpsText);
+        context.drawTextWithShadow(client.textRenderer, cpsText, x + (w - cpsW) / 2, y + 12, accent);
     }
 }
