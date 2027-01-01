@@ -31,7 +31,23 @@ public class GeminiVisual implements ClientModInitializer {
     public static boolean showCoords = true;
     public static boolean showArmor = true;
 
+    public static int themeIndex = 0;
+    private static final int[] THEME_COLORS = {0xFF00E5FF, 0xFFBB86FC, 0xFFFF4081, 0xFF00E676};
+    private static final String[] THEME_NAMES = {"Cyan", "Purple", "Pink", "Green"};
+
     private static KeyBinding openMenuKey;
+
+    public static int getAccentColor() {
+        return THEME_COLORS[themeIndex];
+    }
+
+    public static String getThemeName() {
+        return THEME_NAMES[themeIndex];
+    }
+
+    public static void nextTheme() {
+        themeIndex = (themeIndex + 1) % THEME_COLORS.length;
+    }
 
     @Override
     public void onInitializeClient() {
@@ -77,33 +93,34 @@ public class GeminiVisual implements ClientModInitializer {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player == null || client.options.hudHidden) return;
 
+        int accent = getAccentColor();
         int screenWidth = client.getWindow().getScaledWidth();
         int screenHeight = client.getWindow().getScaledHeight();
 
-        // 1. Watermark в левом верхнем углу
+        // 1. Watermark
         if (watermark) {
             String title = "GeminiVisual §7| §f" + client.getCurrentFps() + " FPS";
             int textWidth = client.textRenderer.getWidth(title);
             context.fill(6, 6, 14 + textWidth, 20, 0x90000000);
-            context.fill(6, 6, 8, 20, 0xFF00E5FF);
+            context.fill(6, 6, 8, 20, accent);
             context.drawTextWithShadow(client.textRenderer, title, 11, 9, 0xFFFFFFFF);
         }
 
-        // 2. Счётчик координат (сразу под Watermark или сверху, если Watermark выключен)
+        // 2. Coordinates
         if (showCoords) {
             int xPos = (int) Math.floor(client.player.getX());
             int yPos = (int) Math.floor(client.player.getY());
             int zPos = (int) Math.floor(client.player.getZ());
-            String coords = String.format("§bXYZ: §f%d §7/ §f%d §7/ §f%d", xPos, yPos, zPos);
+            String coords = String.format("XYZ: §f%d §7/ §f%d §7/ §f%d", xPos, yPos, zPos);
 
             int yOffset = watermark ? 23 : 6;
             int textWidth = client.textRenderer.getWidth(coords);
             context.fill(6, yOffset, 14 + textWidth, yOffset + 14, 0x90000000);
-            context.fill(6, yOffset, 8, yOffset + 14, 0xFF00E5FF);
-            context.drawTextWithShadow(client.textRenderer, coords, 11, yOffset + 3, 0xFFFFFFFF);
+            context.fill(6, yOffset, 8, yOffset + 14, accent);
+            context.drawTextWithShadow(client.textRenderer, coords, 11, yOffset + 3, accent);
         }
 
-        // 3. Счётчик брони над правой частью хотбара (над полоской голода)
+        // 3. Armor HUD
         if (showArmor) {
             EquipmentSlot[] slots = {
                     EquipmentSlot.HEAD,
@@ -127,7 +144,7 @@ public class GeminiVisual implements ClientModInitializer {
                     int remaining = maxDamage - stack.getDamage();
                     int percent = Math.max(0, Math.round((remaining * 100f) / maxDamage));
 
-                    int color = 0xFF55FF55; // Зелёный (> 50%)
+                    int color = 0xFF55FF55;
                     if (percent  14) name = name.substring(0, 14) + "..";
                 context.drawTextWithShadow(client.textRenderer, name, x + 6, y + 4, 0xFFFFFFFF);
 
@@ -142,7 +159,7 @@ public class GeminiVisual implements ClientModInitializer {
                 int barY = y + 26;
                 int barMaxW = boxWidth - 12;
                 context.fill(barX, barY, barX + barMaxW, barY + 4, 0xFF303035);
-                context.fill(barX, barY, barX + (int) (barMaxW * ratio), barY + 4, 0xFF00E5FF);
+                context.fill(barX, barY, barX + (int) (barMaxW * ratio), barY + 4, accent);
             }
         }
     }
