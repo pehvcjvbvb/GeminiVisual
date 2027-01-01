@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "geminivisual",
+  "version": "${version}",
+  "name": "GeminiVisual",
+  "description": "Lightweight PvP Visuals for Fabric & FCL",
+  "authors": ["GeminiVisual"],
+  "contact": {},
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.geminivisual.GeminiVisual"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
