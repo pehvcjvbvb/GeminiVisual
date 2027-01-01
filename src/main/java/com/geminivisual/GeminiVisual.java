@@ -3,7 +3,6 @@ package com.geminivisual;
 import com.geminivisual.gui.VisualScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
@@ -11,14 +10,11 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.render.RenderTickCounter;
-import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
-import org.lwjgl.glfw.GLFW;
 
 public class GeminiVisual implements ClientModInitializer {
 
@@ -27,18 +23,9 @@ public class GeminiVisual implements ClientModInitializer {
     public static boolean watermark = true;
     public static boolean nightMode = false;
 
-    private static KeyBinding openMenuKey;
-
     @Override
     public void onInitializeClient() {
-        openMenuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.geminivisual.menu",
-                InputUtil.Type.KEYSYM,
-                GLFW.GLFW_KEY_RIGHT_SHIFT,
-                "category.geminivisual"
-        ));
-
-        // Добавляем удобную кнопку в инвентаре для запуска меню на телефоне (FCL)
+        // Кнопка открытия меню в левом верхнем углу инвентаря (для телефона / FCL)
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (screen instanceof InventoryScreen) {
                 Screens.getButtons(screen).add(
@@ -50,10 +37,6 @@ public class GeminiVisual implements ClientModInitializer {
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            while (openMenuKey.wasPressed()) {
-                client.setScreen(new VisualScreen());
-            }
-
             if (client.player == null || client.world == null) return;
 
             // Fullbright (через яркость гаммы)
@@ -65,7 +48,7 @@ public class GeminiVisual implements ClientModInitializer {
 
             // Локальная смена времени на ночь
             if (nightMode) {
-                client.world.setTimeOfDay(18000L);
+                client.world.getLevelProperties().setTimeOfDay(18000L);
             }
         });
 
