@@ -1,13 +1,12 @@
 package com.geminivisual;
 
 import com.geminivisual.gui.VisualScreen;
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.MinecraftClient;
@@ -121,16 +120,16 @@ public class GeminiVisual implements ClientModInitializer {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player == null || client.options.getPerspective().isFirstPerson()) return;
 
-        MatrixStack matrices = context.matrixStack();
+        MatrixStack matrices = context.matrices();
         VertexConsumerProvider consumers = context.consumers();
         if (matrices == null || consumers == null) return;
 
-        float tickDelta = context.tickCounter().getTickDelta(true);
-        Vec3d camPos = context.camera().getPos();
+        float tickDelta = client.getRenderTickCounter().getTickDelta(true);
+        Vec3d camPos = client.gameRenderer.getCamera().getPos();
 
-        double px = MathHelper.lerp(tickDelta, client.player.prevX, client.player.getX()) - camPos.x;
-        double py = MathHelper.lerp(tickDelta, client.player.prevY, client.player.getY()) - camPos.y;
-        double pz = MathHelper.lerp(tickDelta, client.player.prevZ, client.player.getZ()) - camPos.z;
+        double px = MathHelper.lerp(tickDelta, client.player.lastRenderX, client.player.getX()) - camPos.x;
+        double py = MathHelper.lerp(tickDelta, client.player.lastRenderY, client.player.getY()) - camPos.y;
+        double pz = MathHelper.lerp(tickDelta, client.player.lastRenderZ, client.player.getZ()) - camPos.z;
 
         int accent = getAccentColor();
         int r = (accent & 0x00FF0000) >> 16;
@@ -140,7 +139,6 @@ public class GeminiVisual implements ClientModInitializer {
         matrices.push();
         matrices.translate(px, py, pz);
 
-        RenderSystem.disableCull();
         VertexConsumer buffer = consumers.getBuffer(RenderLayer.getDebugQuads());
         Matrix4f mat = matrices.peek().getPositionMatrix();
 
@@ -224,7 +222,6 @@ public class GeminiVisual implements ClientModInitializer {
             }
         }
 
-        RenderSystem.enableCull();
         matrices.pop();
     }
     private void renderHud(DrawContext context, RenderTickCounter tickCounter) {
