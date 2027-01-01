@@ -61,8 +61,14 @@ public class VisualScreen extends Screen {
                 () -> GeminiVisual.nightMode, () -> GeminiVisual.nightMode = !GeminiVisual.nightMode);
         addModule("Only Players", col2X, startY + gap * 2, btnW, btnH,
                 () -> GeminiVisual.targetOnlyPlayers, () -> GeminiVisual.targetOnlyPlayers = !GeminiVisual.targetOnlyPlayers);
-    }
 
+        // Переключатель 3D-аксессуаров
+        ButtonWidget accBtn = this.addDrawableChild(ButtonWidget.builder(getAccessoryLabel(), b -> {
+            GeminiVisual.nextAccessory();
+            b.setMessage(getAccessoryLabel());
+        }).dimensions(col2X, startY + gap * 3, btnW, btnH).build());
+        slots.add(new ModuleSlot(accBtn, col2X, startY + gap * 3, btnW, btnH, () -> GeminiVisual.accessoryIndex != 0));
+    }
     private void addModule(String name, int x, int y, int w, int h, BooleanSupplier state, Runnable toggle) {
         ButtonWidget btn = this.addDrawableChild(ButtonWidget.builder(getModuleLabel(name, state.getAsBoolean()), b -> {
             toggle.run();
@@ -73,6 +79,11 @@ public class VisualScreen extends Screen {
 
     private Text getThemeLabel() {
         return Text.literal("§7Theme: §f" + GeminiVisual.getThemeName());
+    }
+
+    private Text getAccessoryLabel() {
+        boolean active = GeminiVisual.accessoryIndex != 0;
+        return Text.literal((active ? "§f" : "§7") + "Hat: " + (active ? "§b" : "§c") + GeminiVisual.getAccessoryName());
     }
 
     private Text getModuleLabel(String name, boolean enabled) {
@@ -100,7 +111,7 @@ public class VisualScreen extends Screen {
 
         // Заголовок
         context.drawTextWithShadow(this.textRenderer, "§lGeminiVisual", left + 12, top + 11, accent);
-        context.drawTextWithShadow(this.textRenderer, "§7v1.2", left + 88, top + 11, 0xFFAAAAAA);
+        context.drawTextWithShadow(this.textRenderer, "§7v1.3", left + 88, top + 11, 0xFFAAAAAA);
 
         // Заголовки категорий
         context.drawTextWithShadow(this.textRenderer, "§7HUD & INFO", left + 12, top + 34, 0xFF888899);
