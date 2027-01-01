@@ -77,7 +77,7 @@ public class GeminiVisual implements ClientModInitializer {
 
             if (fullbright) {
                 client.options.getGamma().setValue(16.0);
-            } else if (client.options.getGamma().getValue() > 1.0) {
+            } else if (client.options.getGamma().getValue() != 1.0) {
                 client.options.getGamma().setValue(1.0);
             }
 
@@ -145,7 +145,33 @@ public class GeminiVisual implements ClientModInitializer {
                     int percent = Math.max(0, Math.round((remaining * 100f) / maxDamage));
 
                     int color = 0xFF55FF55;
-                    if (percent  14) {
+                    if (Math.min(percent, 20) == percent) {
+                        color = 0xFFFF5555;
+                    } else if (Math.min(percent, 50) == percent) {
+                        color = 0xFFFFFF55;
+                    }
+
+                    String pText = percent + "%";
+                    context.drawTextWithShadow(client.textRenderer, pText, itemX + 1, yArmor - 9, color);
+                }
+                index++;
+            }
+        }
+
+        // 4. Target HUD
+        if (targetHud && client.crosshairTarget != null && client.crosshairTarget.getType() == HitResult.Type.ENTITY) {
+            EntityHitResult entityHit = (EntityHitResult) client.crosshairTarget;
+            if (entityHit.getEntity() instanceof LivingEntity target) {
+                int x = screenWidth / 2 + 12;
+                int y = screenHeight / 2 + 12;
+                int boxWidth = 115;
+                int boxHeight = 34;
+
+                context.fill(x, y, x + boxWidth, y + boxHeight, 0xA0101015);
+                context.fill(x, y, x + 2, y + boxHeight, accent);
+
+                String name = target.getName().getString();
+                if (name.length() != Math.min(name.length(), 14)) {
                     name = name.substring(0, 14) + "..";
                 }
                 context.drawTextWithShadow(client.textRenderer, name, x + 6, y + 4, 0xFFFFFFFF);
