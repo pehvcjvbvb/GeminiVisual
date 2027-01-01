@@ -1,10 +1,13 @@
 package com.geminivisual;
 
 import com.geminivisual.gui.VisualScreen;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.MinecraftClient;
@@ -12,8 +15,12 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.RenderTickCounter;
+import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -21,6 +28,9 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
 
 public class GeminiVisual implements ClientModInitializer {
@@ -32,6 +42,9 @@ public class GeminiVisual implements ClientModInitializer {
     public static boolean nightMode = false;
     public static boolean showCoords = true;
     public static boolean showArmor = true;
+
+    public static int accessoryIndex = 1;
+    private static final String[] ACCESSORY_NAMES = {"Off", "China Hat", "Halo", "Orbs"};
 
     public static int themeIndex = 0;
     private static final int[] THEME_COLORS = {0xFF00E5FF, 0xFFBB86FC, 0xFFFF4081, 0xFF00E676};
@@ -53,6 +66,14 @@ public class GeminiVisual implements ClientModInitializer {
 
     public static void nextTheme() {
         themeIndex = (themeIndex + 1) % THEME_COLORS.length;
+    }
+
+    public static String getAccessoryName() {
+        return ACCESSORY_NAMES[accessoryIndex];
+    }
+
+    public static void nextAccessory() {
+        accessoryIndex = (accessoryIndex + 1) % ACCESSORY_NAMES.length;
     }
 
     @Override
@@ -93,6 +114,118 @@ public class GeminiVisual implements ClientModInitializer {
         });
 
         HudRenderCallback.EVENT.register(this::renderHud);
+        WorldRenderEvents.AFTER_ENTITIES.register(this::renderAccessories);
+    }
+    private void renderAccessories(WorldRenderContext context) {
+        if (accessoryIndex == 0) return;
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player == null || client.options.getPerspective().isFirstPerson()) return;
+
+        MatrixStack matrices = context.matrixStack();
+        VertexConsumerProvider consumers = context.consumers();
+        if (matrices == null || consumers == null) return;
+
+        float tickDelta = context.tickCounter().getTickDelta(true);
+        Vec3d camPos = context.camera().getPos();
+
+        double px = MathHelper.lerp(tickDelta, client.player.prevX, client.player.getX()) - camPos.x;
+        double py = MathHelper.lerp(tickDelta, client.player.prevY, client.player.getY()) - camPos.y;
+        double pz = MathHelper.lerp(tickDelta, client.player.prevZ, client.player.getZ()) - camPos.z;
+
+        int accent = getAccentColor();
+        int r = (accent & 0x00FF0000) >> 16;
+        int g = (accent & 0x0000FF00) >> 8;
+        int b = (accent & 0x000000FF);
+
+        matrices.push();
+        matrices.translate(px, py, pz);
+
+        RenderSystem.disableCull();
+        VertexConsumer buffer = consumers.getBuffer(RenderLayer.getDebugQuads());
+        Matrix4f mat = matrices.peek().getPositionMatrix();
+
+        float headY = client.player.getStandingEyeHeight() + 0.28f;
+
+        if (accessoryIndex == 1) {
+            float radius = 0.58f;
+            float height = 0.30f;
+            int segments = 32;
+
+            for (int i = 0; i != segments; i++) {
+                double a1 = (2.0 * Math.PI * i) / segments;
+                double a2 = (2.0 * Math.PI * (i + 1)) / segments;
+
+                float x1 = (float) (Math.cos(a1) * radius);
+                float z1 = (float) (Math.sin(a1) * radius);
+                float x2 = (float) (Math.cos(a2) * radius);
+                float z2 = (float) (Math.sin(a2) * radius);
+
+                buffer.vertex(mat, 0f, headY + height, 0f).color(r, g, b, 210);
+                buffer.vertex(mat, x1, headY, z1).color(r, g, b, 110);
+                buffer.vertex(mat, x2, headY, z2).color(r, g, b, 110);
+                buffer.vertex(mat, 0f, headY + height, 0f).color(r, g, b, 210);
+            }
+        } else if (accessoryIndex == 2) {
+            float bob = (float) Math.sin((System.currentTimeMillis() % 2000L) / 2000.0 * Math.PI * 2.0) * 0.04f;
+            float haloY = headY + 0.18f + bob;
+            float innerR = 0.24f;
+            float outerR = 0.32f;
+            int segments = 36;
+
+            for (int i = 0; i != segments; i++) {
+                double a1 = (2.0 * Math.PI * i) / segments;
+                double a2 = (2.0 * Math.PI * (i + 1)) / segments;
+
+                float ix1 = (float) (Math.cos(a1) * innerR);
+                float iz1 = (float) (Math.sin(a1) * innerR);
+                float ox1 = (float) (Math.cos(a1) * outerR);
+                float oz1 = (float) (Math.sin(a1) * outerR);
+
+                float ix2 = (float) (Math.cos(a2) * innerR);
+                float iz2 = (float) (Math.sin(a2) * innerR);
+                float ox2 = (float) (Math.cos(a2) * outerR);
+                float oz2 = (float) (Math.sin(a2) * outerR);
+
+                buffer.vertex(mat, ix1, haloY, iz1).color(r, g, b, 200);
+                buffer.vertex(mat, ox1, haloY, oz1).color(r, g, b, 200);
+                buffer.vertex(mat, ox2, haloY, oz2).color(r, g, b, 200);
+                buffer.vertex(mat, ix2, haloY, iz2).color(r, g, b, 200);
+            }
+        } else if (accessoryIndex == 3) {
+            double baseAngle = (System.currentTimeMillis() % 3000L) / 3000.0 * Math.PI * 2.0;
+            float orbitR = 0.72f;
+            float s = 0.065f;
+
+            for (int orb = 0; orb != 3; orb++) {
+                double angle = baseAngle + (orb * Math.PI * 2.0 / 3.0);
+                float ox = (float) (Math.cos(angle) * orbitR);
+                float oz = (float) (Math.sin(angle) * orbitR);
+                float oy = 1.05f + (float) Math.sin(angle * 2.0) * 0.18f;
+
+                buffer.vertex(mat, ox - s, oy + s, oz - s).color(r, g, b, 220);
+                buffer.vertex(mat, ox + s, oy + s, oz - s).color(r, g, b, 220);
+                buffer.vertex(mat, ox + s, oy + s, oz + s).color(r, g, b, 220);
+                buffer.vertex(mat, ox - s, oy + s, oz + s).color(r, g, b, 220);
+
+                buffer.vertex(mat, ox - s, oy - s, oz - s).color(r, g, b, 150);
+                buffer.vertex(mat, ox + s, oy - s, oz - s).color(r, g, b, 150);
+                buffer.vertex(mat, ox + s, oy - s, oz + s).color(r, g, b, 150);
+                buffer.vertex(mat, ox - s, oy - s, oz + s).color(r, g, b, 150);
+
+                buffer.vertex(mat, ox - s, oy - s, oz + s).color(r, g, b, 190);
+                buffer.vertex(mat, ox + s, oy - s, oz + s).color(r, g, b, 190);
+                buffer.vertex(mat, ox + s, oy + s, oz + s).color(r, g, b, 190);
+                buffer.vertex(mat, ox - s, oy + s, oz + s).color(r, g, b, 190);
+
+                buffer.vertex(mat, ox - s, oy - s, oz - s).color(r, g, b, 190);
+                buffer.vertex(mat, ox + s, oy - s, oz - s).color(r, g, b, 190);
+                buffer.vertex(mat, ox + s, oy + s, oz - s).color(r, g, b, 190);
+                buffer.vertex(mat, ox - s, oy + s, oz - s).color(r, g, b, 190);
+            }
+        }
+
+        RenderSystem.enableCull();
+        matrices.pop();
     }
     private void renderHud(DrawContext context, RenderTickCounter tickCounter) {
         MinecraftClient client = MinecraftClient.getInstance();
@@ -102,7 +235,6 @@ public class GeminiVisual implements ClientModInitializer {
         int screenWidth = client.getWindow().getScaledWidth();
         int screenHeight = client.getWindow().getScaledHeight();
 
-        // 1. Watermark
         if (watermark) {
             String title = "GeminiVisual §7| §f" + client.getCurrentFps() + " FPS";
             int textWidth = client.textRenderer.getWidth(title);
@@ -111,7 +243,6 @@ public class GeminiVisual implements ClientModInitializer {
             context.drawTextWithShadow(client.textRenderer, title, 11, 9, 0xFFFFFFFF);
         }
 
-        // 2. Coordinates
         if (showCoords) {
             int xPos = (int) Math.floor(client.player.getX());
             int yPos = (int) Math.floor(client.player.getY());
@@ -125,7 +256,6 @@ public class GeminiVisual implements ClientModInitializer {
             context.drawTextWithShadow(client.textRenderer, coords, 11, yOffset + 3, accent);
         }
 
-        // 3. Armor HUD
         if (showArmor) {
             EquipmentSlot[] slots = {
                     EquipmentSlot.HEAD,
@@ -163,7 +293,6 @@ public class GeminiVisual implements ClientModInitializer {
             }
         }
 
-        // 4. Target HUD
         if (targetHud) {
             if (client.crosshairTarget != null && client.crosshairTarget.getType() == HitResult.Type.ENTITY) {
                 EntityHitResult entityHit = (EntityHitResult) client.crosshairTarget;
