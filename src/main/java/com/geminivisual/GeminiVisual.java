@@ -280,14 +280,14 @@ public class GeminiVisual implements ClientModInitializer {
         if (keystrokes) {
             renderKeystrokes(context, client, accent);
         }
-        if (showArmor) {
+                if (showArmor) {
             EquipmentSlot[] slots = {
                     EquipmentSlot.HEAD,
                     EquipmentSlot.CHEST,
                     EquipmentSlot.LEGS,
                     EquipmentSlot.FEET
             };
-            int startX = screenWidth / 2 + 10;
+            int startX = screenWidth / 2 + 8;
             int yArmor = screenHeight - 55;
             int index = 0;
 
@@ -295,7 +295,7 @@ public class GeminiVisual implements ClientModInitializer {
                 ItemStack stack = client.player.getEquippedStack(slot);
                 if (stack.isEmpty()) continue;
 
-                int itemX = startX + index * 20;
+                int itemX = startX + index * 25;
                 context.drawItem(stack, itemX, yArmor);
 
                 if (stack.isDamageable()) {
@@ -311,11 +311,13 @@ public class GeminiVisual implements ClientModInitializer {
                     }
 
                     String pText = percent + "%";
-                    context.drawTextWithShadow(client.textRenderer, pText, itemX + 1, yArmor - 9, color);
+                    int pWidth = client.textRenderer.getWidth(pText);
+                    context.drawTextWithShadow(client.textRenderer, pText, itemX + 8 - (pWidth / 2), yArmor - 9, color);
                 }
                 index++;
             }
         }
+
 
         if (targetHud) {
             if (client.crosshairTarget != null && client.crosshairTarget.getType() == HitResult.Type.ENTITY) {
