@@ -3,6 +3,7 @@ package com.geminivisual;
 import com.geminivisual.gui.VisualScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
@@ -10,6 +11,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.LivingEntity;
@@ -25,11 +27,19 @@ public class GeminiVisual implements ClientModInitializer {
     public static boolean watermark = true;
     public static boolean nightMode = false;
 
-    private static boolean rightShiftPressed = false;
+    private static KeyBinding openMenuKey;
 
     @Override
     public void onInitializeClient() {
-        // 1. Кнопка открытия меню в инвентаре (оставляем как есть)
+        // Регистрируем Right Shift с актуальной категорией для 1.21.11
+        openMenuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.geminivisual.menu",
+                InputUtil.Type.KEYSYM,
+                GLFW.GLFW_KEY_RIGHT_SHIFT,
+                KeyBinding.Category.MISC
+        ));
+
+        // Кнопка открытия меню в инвентаре (оставляем как есть)
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (screen instanceof InventoryScreen) {
                 Screens.getButtons(screen).add(
@@ -41,18 +51,11 @@ public class GeminiVisual implements ClientModInitializer {
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.player == null || client.world == null) return;
-
-            // 2. Открытие и закрытие меню по кнопке Right Shift
-            boolean isDown = InputUtil.isKeyPressed(client.getWindow().getHandle(), GLFW.GLFW_KEY_RIGHT_SHIFT);
-            if (isDown && !rightShiftPressed) {
-                if (client.currentScreen == null) {
-                    client.setScreen(new VisualScreen());
-                } else if (client.currentScreen instanceof VisualScreen) {
-                    client.setScreen(null);
-                }
+            while (openMenuKey.wasPressed()) {
+                client.setScreen(new VisualScreen());
             }
-            rightShiftPressed = isDown;
+
+            if (client.player == null || client.world == null) return;
 
             // Fullbright (через яркость гаммы)
             if (fullbright) {
