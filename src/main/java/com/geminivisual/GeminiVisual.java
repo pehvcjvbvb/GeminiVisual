@@ -14,7 +14,9 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
@@ -26,12 +28,13 @@ public class GeminiVisual implements ClientModInitializer {
     public static boolean targetHud = true;
     public static boolean watermark = true;
     public static boolean nightMode = false;
+    public static boolean showCoords = true;
+    public static boolean showArmor = true;
 
     private static KeyBinding openMenuKey;
 
     @Override
     public void onInitializeClient() {
-        // Регистрируем Right Shift с актуальной категорией для 1.21.11
         openMenuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.geminivisual.menu",
                 InputUtil.Type.KEYSYM,
@@ -39,7 +42,6 @@ public class GeminiVisual implements ClientModInitializer {
                 KeyBinding.Category.MISC
         ));
 
-        // Кнопка открытия меню в инвентаре (оставляем как есть)
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (screen instanceof InventoryScreen) {
                 Screens.getButtons(screen).add(
@@ -57,20 +59,17 @@ public class GeminiVisual implements ClientModInitializer {
 
             if (client.player == null || client.world == null) return;
 
-            // Fullbright (через яркость гаммы)
             if (fullbright) {
                 client.options.getGamma().setValue(16.0);
             } else if (client.options.getGamma().getValue() > 1.0) {
                 client.options.getGamma().setValue(1.0);
             }
 
-            // Локальная смена времени на ночь
             if (nightMode) {
                 client.world.getLevelProperties().setTimeOfDay(18000L);
             }
         });
 
-        // Рендер HUD (Watermark + TargetHUD)
         HudRenderCallback.EVENT.register(this::renderHud);
     }
 
@@ -81,7 +80,7 @@ public class GeminiVisual implements ClientModInitializer {
         int screenWidth = client.getWindow().getScaledWidth();
         int screenHeight = client.getWindow().getScaledHeight();
 
-        // 1. Стильный Watermark в левом верхнем углу
+        // 1. Watermark в левом верхнем углу
         if (watermark) {
             String title = "GeminiVisual §7| §f" + client.getCurrentFps() + " FPS";
             int textWidth = client.textRenderer.getWidth(title);
@@ -90,25 +89,48 @@ public class GeminiVisual implements ClientModInitializer {
             context.drawTextWithShadow(client.textRenderer, title, 11, 9, 0xFFFFFFFF);
         }
 
-        // 2. Target HUD по центру снизу от прицела
-        if (targetHud && client.crosshairTarget != null && client.crosshairTarget.getType() == HitResult.Type.ENTITY) {
-            EntityHitResult entityHit = (EntityHitResult) client.crosshairTarget;
-            if (entityHit.getEntity() instanceof LivingEntity target) {
-                int x = screenWidth / 2 + 12;
-                int y = screenHeight / 2 + 12;
-                int boxWidth = 115;
-                int boxHeight = 34;
+        // 2. Счётчик координат (сразу под Watermark или сверху, если Watermark выключен)
+        if (showCoords) {
+            int xPos = (int) Math.floor(client.player.getX());
+            int yPos = (int) Math.floor(client.player.getY());
+            int zPos = (int) Math.floor(client.player.getZ());
+            String coords = String.format("§bXYZ: §f%d §7/ §f%d §7/ §f%d", xPos, yPos, zPos);
 
-                // Фон карточки
-                context.fill(x, y, x + boxWidth, y + boxHeight, 0xA0101015);
-                context.fill(x, y, x + 2, y + boxHeight, 0xFF00E5FF);
+            int yOffset = watermark ? 23 : 6;
+            int textWidth = client.textRenderer.getWidth(coords);
+            context.fill(6, yOffset, 14 + textWidth, yOffset + 14, 0x90000000);
+            context.fill(6, yOffset, 8, yOffset + 14, 0xFF00E5FF);
+            context.drawTextWithShadow(client.textRenderer, coords, 11, yOffset + 3, 0xFFFFFFFF);
+        }
 
-                // Имя цели
-                String name = target.getName().getString();
-                if (name.length() > 14) name = name.substring(0, 14) + "..";
+        // 3. Счётчик брони над правой частью хотбара (над полоской голода)
+        if (showArmor) {
+            EquipmentSlot[] slots = {
+                    EquipmentSlot.HEAD,
+                    EquipmentSlot.CHEST,
+                    EquipmentSlot.LEGS,
+                    EquipmentSlot.FEET
+            };
+            int startX = screenWidth / 2 + 10;
+            int yArmor = screenHeight - 55;
+            int index = 0;
+
+            for (EquipmentSlot slot : slots) {
+                ItemStack stack = client.player.getEquippedStack(slot);
+                if (stack.isEmpty()) continue;
+
+                int itemX = startX + index * 20;
+                context.drawItem(stack, itemX, yArmor);
+
+                if (stack.isDamageable()) {
+                    int maxDamage = stack.getMaxDamage();
+                    int remaining = maxDamage - stack.getDamage();
+                    int percent = Math.max(0, Math.round((remaining * 100f) / maxDamage));
+
+                    int color = 0xFF55FF55; // Зелёный (> 50%)
+                    if (percent  14) name = name.substring(0, 14) + "..";
                 context.drawTextWithShadow(client.textRenderer, name, x + 6, y + 4, 0xFFFFFFFF);
 
-                // Здоровье (цифры и полоска)
                 float hp = Math.min(target.getHealth(), target.getMaxHealth());
                 float maxHp = target.getMaxHealth();
                 float ratio = Math.max(0f, Math.min(1f, hp / maxHp));
