@@ -3,13 +3,17 @@ package com.geminivisual.gui;
 import com.geminivisual.GeminiVisual;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
-import net.minecraft.client.gui.widget.ClickableWidget;
+import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 
 public class VisualScreen extends Screen {
+
+    private final List<ModuleSlot> slots = new ArrayList<>();
+    private ButtonWidget themeBtn;
 
     public VisualScreen() {
         super(Text.literal("GeminiVisual ClickGUI"));
@@ -17,53 +21,28 @@ public class VisualScreen extends Screen {
 
     @Override
     protected void init() {
+        slots.clear();
         int panelW = 310;
         int panelH = 195;
         int left = (this.width - panelW) / 2;
         int top = (this.height - panelH) / 2;
 
         // Кнопка смены темы в шапке
-        this.addDrawableChild(new ClickableWidget(left + panelW - 102, top + 7, 74, 15, Text.empty()) {
-            @Override
-            protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
-                int accent = GeminiVisual.getAccentColor();
-                context.fill(getX(), getY(), getX() + width, getY() + height, 0xFF1E1E28);
-                context.fill(getX(), getY(), getX() + 3, getY() + height, accent);
-                context.drawTextWithShadow(textRenderer, "Theme: " + GeminiVisual.getThemeName(), getX() + 6, getY() + 4, 0xFFFFFFFF);
-            }
-
-            @Override
-            public void onClick(double mouseX, double mouseY) {
-                GeminiVisual.nextTheme();
-            }
-
-            @Override
-            protected void appendClickableNarrations(NarrationMessageBuilder builder) {}
-        });
+        themeBtn = this.addDrawableChild(ButtonWidget.builder(getThemeLabel(), btn -> {
+            GeminiVisual.nextTheme();
+            btn.setMessage(getThemeLabel());
+        }).dimensions(left + panelW - 104, top + 6, 78, 18).build());
 
         // Кнопка закрытия [X]
-        this.addDrawableChild(new ClickableWidget(left + panelW - 22, top + 7, 15, 15, Text.empty()) {
-            @Override
-            protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
-                context.fill(getX(), getY(), getX() + width, getY() + height, 0xFF2A181C);
-                context.drawTextWithShadow(textRenderer, "§cX", getX() + 5, getY() + 4, 0xFFFFFFFF);
-            }
-
-            @Override
-            public void onClick(double mouseX, double mouseY) {
-                close();
-            }
-
-            @Override
-            protected void appendClickableNarrations(NarrationMessageBuilder builder) {}
-        });
+        this.addDrawableChild(ButtonWidget.builder(Text.literal("§cX"), btn -> this.close())
+                .dimensions(left + panelW - 23, top + 6, 18, 18).build());
 
         int col1X = left + 12;
         int col2X = left + 160;
         int startY = top + 48;
         int btnW = 138;
-        int btnH = 24;
-        int gap = 28;
+        int btnH = 22;
+        int gap = 27;
 
         // Левая колонка: HUD & Info
         addModule("Watermark + FPS", col1X, startY, btnW, btnH,
@@ -83,34 +62,19 @@ public class VisualScreen extends Screen {
     }
 
     private void addModule(String name, int x, int y, int w, int h, BooleanSupplier state, Runnable toggle) {
-        this.addDrawableChild(new ClickableWidget(x, y, w, h, Text.empty()) {
-            @Override
-            protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
-                int accent = GeminiVisual.getAccentColor();
-                boolean enabled = state.getAsBoolean();
-                int bgColor = enabled ? 0xFF1C222D : 0xFF16161E;
+        ButtonWidget btn = this.addDrawableChild(ButtonWidget.builder(getModuleLabel(name, state.getAsBoolean()), b -> {
+            toggle.run();
+            b.setMessage(getModuleLabel(name, state.getAsBoolean()));
+        }).dimensions(x, y, w, h).build());
+        slots.add(new ModuleSlot(btn, x, y, w, h, state));
+    }
 
-                context.fill(getX(), getY(), getX() + width, getY() + height, bgColor);
-                if (enabled) {
-                    context.fill(getX(), getY(), getX() + 3, getY() + height, accent);
-                }
+    private Text getThemeLabel() {
+        return Text.literal("§7Theme: §f" + GeminiVisual.getThemeName());
+    }
 
-                context.drawTextWithShadow(textRenderer, name, getX() + 9, getY() + 8, enabled ? 0xFFFFFFFF : 0xFF9999AA);
-
-                String status = enabled ? "ON" : "OFF";
-                int statusColor = enabled ? accent : 0xFF555566;
-                int statusW = textRenderer.getWidth(status);
-                context.drawTextWithShadow(textRenderer, status, getX() + width - statusW - 8, getY() + 8, statusColor);
-            }
-
-            @Override
-            public void onClick(double mouseX, double mouseY) {
-                toggle.run();
-            }
-
-            @Override
-            protected void appendClickableNarrations(NarrationMessageBuilder builder) {}
-        });
+    private Text getModuleLabel(String name, boolean enabled) {
+        return Text.literal((enabled ? "§f" : "§7") + name + " §8| " + (enabled ? "§aON" : "§cOFF"));
     }
 
     @Override
@@ -123,7 +87,7 @@ public class VisualScreen extends Screen {
         int left = (this.width - panelW) / 2;
         int top = (this.height - panelH) / 2;
 
-        // Главная панель
+        // Главная панель (тёмное стекло)
         context.fill(left, top, left + panelW, top + panelH, 0xD8101016);
         // Неоновая полоса сверху
         context.fill(left, top, left + panelW, top + 2, accent);
@@ -133,8 +97,8 @@ public class VisualScreen extends Screen {
         context.fill(left + panelW - 1, top, left + panelW, top + panelH, 0x40FFFFFF);
 
         // Заголовок
-        context.drawTextWithShadow(this.textRenderer, "§lGeminiVisual", left + 12, top + 10, accent);
-        context.drawTextWithShadow(this.textRenderer, "§7v1.1", left + 88, top + 10, 0xFFAAAAAA);
+        context.drawTextWithShadow(this.textRenderer, "§lGeminiVisual", left + 12, top + 11, accent);
+        context.drawTextWithShadow(this.textRenderer, "§7v1.1", left + 88, top + 11, 0xFFAAAAAA);
 
         // Заголовки категорий
         context.drawTextWithShadow(this.textRenderer, "§7HUD & INFO", left + 12, top + 34, 0xFF888899);
@@ -143,11 +107,21 @@ public class VisualScreen extends Screen {
         // Разделительная линия между колонками
         context.fill(left + 153, top + 32, left + 154, top + panelH - 12, 0x25FFFFFF);
 
+        // Отрисовка стандартных кнопок
         super.render(context, mouseX, mouseY, delta);
+
+        // Неоновые индикаторы слева от включённых модулей
+        for (ModuleSlot slot : slots) {
+            if (slot.state.getAsBoolean()) {
+                context.fill(slot.x, slot.y, slot.x + 3, slot.y + slot.h, accent);
+            }
+        }
     }
 
     @Override
     public boolean shouldPause() {
         return false;
     }
+
+    private record ModuleSlot(ButtonWidget button, int x, int y, int w, int h, BooleanSupplier state) {}
 }
