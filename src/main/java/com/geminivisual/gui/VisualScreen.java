@@ -59,6 +59,8 @@ public class VisualScreen extends Screen {
                 () -> GeminiVisual.fullbright, () -> GeminiVisual.fullbright = !GeminiVisual.fullbright);
         addModule("Night Mode", col2X, startY + gap, btnW, btnH,
                 () -> GeminiVisual.nightMode, () -> GeminiVisual.nightMode = !GeminiVisual.nightMode);
+        addModule("Only Players", col2X, startY + gap * 2, btnW, btnH,
+                () -> GeminiVisual.targetOnlyPlayers, () -> GeminiVisual.targetOnlyPlayers = !GeminiVisual.targetOnlyPlayers);
     }
 
     private void addModule(String name, int x, int y, int w, int h, BooleanSupplier state, Runnable toggle) {
@@ -98,7 +100,7 @@ public class VisualScreen extends Screen {
 
         // Заголовок
         context.drawTextWithShadow(this.textRenderer, "§lGeminiVisual", left + 12, top + 11, accent);
-        context.drawTextWithShadow(this.textRenderer, "§7v1.1", left + 88, top + 11, 0xFFAAAAAA);
+        context.drawTextWithShadow(this.textRenderer, "§7v1.2", left + 88, top + 11, 0xFFAAAAAA);
 
         // Заголовки категорий
         context.drawTextWithShadow(this.textRenderer, "§7HUD & INFO", left + 12, top + 34, 0xFF888899);
