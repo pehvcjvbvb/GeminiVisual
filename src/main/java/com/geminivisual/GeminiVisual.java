@@ -14,7 +14,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
@@ -124,8 +124,8 @@ public class GeminiVisual implements ClientModInitializer {
         VertexConsumerProvider consumers = context.consumers();
         if (matrices == null || consumers == null) return;
 
-        float tickDelta = client.getRenderTickCounter().getTickDelta(true);
-        Vec3d camPos = client.gameRenderer.getCamera().getPos();
+        float tickDelta = client.getRenderTickCounter().getDynamicDeltaTicks();
+        Vec3d camPos = client.gameRenderer.getCamera().getCameraPos();
 
         double px = MathHelper.lerp(tickDelta, client.player.lastRenderX, client.player.getX()) - camPos.x;
         double py = MathHelper.lerp(tickDelta, client.player.lastRenderY, client.player.getY()) - camPos.y;
@@ -139,7 +139,7 @@ public class GeminiVisual implements ClientModInitializer {
         matrices.push();
         matrices.translate(px, py, pz);
 
-        VertexConsumer buffer = consumers.getBuffer(RenderLayer.getDebugQuads());
+        VertexConsumer buffer = consumers.getBuffer(RenderLayers.debugQuads());
         Matrix4f mat = matrices.peek().getPositionMatrix();
 
         float headY = client.player.getStandingEyeHeight() + 0.28f;
@@ -224,6 +224,7 @@ public class GeminiVisual implements ClientModInitializer {
 
         matrices.pop();
     }
+
     private void renderHud(DrawContext context, RenderTickCounter tickCounter) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player == null || client.options.hudHidden) return;
