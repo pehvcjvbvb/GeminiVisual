@@ -23,7 +23,7 @@ public class VisualScreen extends Screen {
     protected void init() {
         slots.clear();
         int panelW = 310;
-        int panelH = 222;
+        int panelH = 249;
         int left = (this.width - panelW) / 2;
         int top = (this.height - panelH) / 2;
 
@@ -56,6 +56,8 @@ public class VisualScreen extends Screen {
                 () -> GeminiVisual.targetHud, () -> GeminiVisual.targetHud = !GeminiVisual.targetHud);
         addModule("Keystrokes", col1X, startY + gap * 4, btnW, btnH,
                 () -> GeminiVisual.keystrokes, () -> GeminiVisual.keystrokes = !GeminiVisual.keystrokes);
+        addModule("Potions HUD", col1X, startY + gap * 5, btnW, btnH,
+                () -> GeminiVisual.potionsHud, () -> GeminiVisual.potionsHud = !GeminiVisual.potionsHud);
 
         // Правая колонка: World & View
         addModule("Fullbright", col2X, startY, btnW, btnH,
@@ -64,14 +66,18 @@ public class VisualScreen extends Screen {
                 () -> GeminiVisual.nightMode, () -> GeminiVisual.nightMode = !GeminiVisual.nightMode);
         addModule("Only Players", col2X, startY + gap * 2, btnW, btnH,
                 () -> GeminiVisual.targetOnlyPlayers, () -> GeminiVisual.targetOnlyPlayers = !GeminiVisual.targetOnlyPlayers);
+        addModule("JumpCircles", col2X, startY + gap * 3, btnW, btnH,
+                () -> GeminiVisual.jumpCircles, () -> GeminiVisual.jumpCircles = !GeminiVisual.jumpCircles);
+        addModule("Trails", col2X, startY + gap * 4, btnW, btnH,
+                () -> GeminiVisual.trails, () -> GeminiVisual.trails = !GeminiVisual.trails);
 
         // Переключатель 3D-аксессуаров
         ButtonWidget accBtn = this.addDrawableChild(ButtonWidget.builder(getAccessoryLabel(), btn -> {
             GeminiVisual.nextAccessory();
             btn.setMessage(getAccessoryLabel());
             GeminiVisual.saveConfig();
-        }).dimensions(col2X, startY + gap * 3, btnW, btnH).build());
-        slots.add(new ModuleSlot(accBtn, col2X, startY + gap * 3, btnW, btnH, () -> GeminiVisual.accessoryIndex != 0));
+        }).dimensions(col2X, startY + gap * 5, btnW, btnH).build());
+        slots.add(new ModuleSlot(accBtn, col2X, startY + gap * 5, btnW, btnH, () -> GeminiVisual.accessoryIndex != 0));
     }
 
     private void addModule(String name, int x, int y, int w, int h, BooleanSupplier state, Runnable toggle) {
@@ -100,7 +106,7 @@ public class VisualScreen extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         int accent = GeminiVisual.getAccentColor();
         int panelW = 310;
-        int panelH = 222;
+        int panelH = 249;
         int left = (this.width - panelW) / 2;
         int top = (this.height - panelH) / 2;
 
@@ -115,7 +121,7 @@ public class VisualScreen extends Screen {
 
         // Заголовок
         context.drawTextWithShadow(this.textRenderer, "§lGeminiVisual", left + 12, top + 11, accent);
-        context.drawTextWithShadow(this.textRenderer, "§7v1.5", left + 88, top + 11, 0xFFAAAAAA);
+        context.drawTextWithShadow(this.textRenderer, "§7v1.6", left + 88, top + 11, 0xFFAAAAAA);
 
         // Заголовки категорий
         context.drawTextWithShadow(this.textRenderer, "§7HUD & INFO", left + 12, top + 34, 0xFF888899);
