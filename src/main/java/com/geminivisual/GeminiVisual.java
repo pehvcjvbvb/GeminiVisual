@@ -26,6 +26,7 @@ import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
@@ -39,6 +40,7 @@ import org.lwjgl.glfw.GLFW;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 public class GeminiVisual implements ClientModInitializer {
@@ -51,6 +53,9 @@ public class GeminiVisual implements ClientModInitializer {
     public static boolean showCoords = true;
     public static boolean showArmor = true;
     public static boolean keystrokes = true;
+    public static boolean potionsHud = true;
+    public static boolean jumpCircles = true;
+    public static boolean trails = true;
 
     public static int accessoryIndex = 1;
     private static final String[] ACCESSORY_NAMES = {"Off", "China Hat", "Halo", "Orbs"};
@@ -69,6 +74,13 @@ public class GeminiVisual implements ClientModInitializer {
     private static final List<Long> rightClicks = new ArrayList<>();
     private static boolean wasLeftDown = false;
     private static boolean wasRightDown = false;
+
+    private record JumpCircle(double x, double y, double z, long time) {}
+    private record TrailPoint(double x, double y, double z, long time) {}
+
+    private static final List<JumpCircle> circles = new ArrayList<>();
+    private static final List<TrailPoint> trailPoints = new ArrayList<>();
+    private static boolean wasOnGround = true;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = FabricLoader.getInstance().getConfigDir().resolve("geminivisual.json");
@@ -143,15 +155,40 @@ public class GeminiVisual implements ClientModInitializer {
 
             leftClicks.removeIf(t -> now - t > 1000L);
             rightClicks.removeIf(t -> now - t > 1000L);
+
+            // JumpCircles: фиксация момента прыжка
+            boolean onGround = client.player.isOnGround();
+            if (jumpCircles && wasOnGround && !onGround && client.player.getVelocity().y > 0.05) {
+                circles.add(new JumpCircle(client.player.getX(), client.player.getY() + 0.03, client.player.getZ(), now));
+            }
+            wasOnGround = onGround;
+            circles.removeIf(c -> now - c.time > 900L);
+
+            // Trails: запись точек пути игрока
+            if (trails) {
+                double dx = client.player.getX() - client.player.lastRenderX;
+                double dy = client.player.getY() - client.player.lastRenderY;
+                double dz = client.player.getZ() - client.player.lastRenderZ;
+                if (dx * dx + dy * dy + dz * dz > 0.0004) {
+                    trailPoints.add(new TrailPoint(client.player.getX(), client.player.getY() + 0.15, client.player.getZ(), now));
+                }
+            } else if (!trailPoints.isEmpty()) {
+                trailPoints.clear();
+            }
+            trailPoints.removeIf(p -> now - p.time > 650L);
         });
 
         HudRenderCallback.EVENT.register(this::renderHud);
-        WorldRenderEvents.AFTER_ENTITIES.register(this::renderAccessories);
+        WorldRenderEvents.AFTER_ENTITIES.register(this::renderWorldEffects);
     }
-    private void renderAccessories(WorldRenderContext context) {
-        if (accessoryIndex == 0) return;
+    private void renderWorldEffects(WorldRenderContext context) {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null || client.options.getPerspective().isFirstPerson()) return;
+        if (client.player == null) return;
+
+        boolean hasAccessories = accessoryIndex != 0 && !client.options.getPerspective().isFirstPerson();
+        boolean hasCircles = jumpCircles && !circles.isEmpty();
+        boolean hasTrails = trails && trailPoints.size() > 1;
+        if (!hasAccessories && !hasCircles && !hasTrails) return;
 
         MatrixStack matrices = context.matrices();
         VertexConsumerProvider consumers = context.consumers();
@@ -160,102 +197,164 @@ public class GeminiVisual implements ClientModInitializer {
         float tickDelta = client.getRenderTickCounter().getDynamicDeltaTicks();
         Vec3d camPos = client.gameRenderer.getCamera().getCameraPos();
 
-        double px = MathHelper.lerp(tickDelta, client.player.lastRenderX, client.player.getX()) - camPos.x;
-        double py = MathHelper.lerp(tickDelta, client.player.lastRenderY, client.player.getY()) - camPos.y;
-        double pz = MathHelper.lerp(tickDelta, client.player.lastRenderZ, client.player.getZ()) - camPos.z;
-
         int accent = getAccentColor();
         int r = (accent & 0x00FF0000) >> 16;
         int g = (accent & 0x0000FF00) >> 8;
         int b = (accent & 0x000000FF);
 
-        matrices.push();
-        matrices.translate(px, py, pz);
-
         VertexConsumer buffer = consumers.getBuffer(RenderLayers.debugQuads());
-        Matrix4f mat = matrices.peek().getPositionMatrix();
+        long now = System.currentTimeMillis();
 
-        float headY = client.player.getStandingEyeHeight() + 0.28f;
+        // 1. JumpCircles (расширяющиеся неоновые кольца при прыжке)
+        if (hasCircles) {
+            matrices.push();
+            matrices.translate(-camPos.x, -camPos.y, -camPos.z);
+            Matrix4f worldMat = matrices.peek().getPositionMatrix();
 
-        if (accessoryIndex == 1) {
-            float radius = 0.58f;
-            float height = 0.30f;
-            int segments = 32;
+            for (JumpCircle c : circles) {
+                float progress = Math.min(1f, (now - c.time) / 900f);
+                float outerR = 0.25f + progress * 1.15f;
+                float innerR = Math.max(0f, outerR - 0.14f);
+                int alpha = (int) ((1f - progress) * 210);
+                int segments = 36;
 
-            for (int i = 0; i < segments; i++) {
-                double a1 = (2.0 * Math.PI * i) / segments;
-                double a2 = (2.0 * Math.PI * (i + 1)) / segments;
+                for (int i = 0; i < segments; i++) {
+                    double a1 = (2.0 * Math.PI * i) / segments;
+                    double a2 = (2.0 * Math.PI * (i + 1)) / segments;
 
-                float x1 = (float) (Math.cos(a1) * radius);
-                float z1 = (float) (Math.sin(a1) * radius);
-                float x2 = (float) (Math.cos(a2) * radius);
-                float z2 = (float) (Math.sin(a2) * radius);
+                    float ix1 = (float) (c.x + Math.cos(a1) * innerR);
+                    float iz1 = (float) (c.z + Math.sin(a1) * innerR);
+                    float ox1 = (float) (c.x + Math.cos(a1) * outerR);
+                    float oz1 = (float) (c.z + Math.sin(a1) * outerR);
 
-                buffer.vertex(mat, 0f, headY + height, 0f).color(r, g, b, 210);
-                buffer.vertex(mat, x1, headY, z1).color(r, g, b, 110);
-                buffer.vertex(mat, x2, headY, z2).color(r, g, b, 110);
-                buffer.vertex(mat, 0f, headY + height, 0f).color(r, g, b, 210);
+                    float ix2 = (float) (c.x + Math.cos(a2) * innerR);
+                    float iz2 = (float) (c.z + Math.sin(a2) * innerR);
+                    float ox2 = (float) (c.x + Math.cos(a2) * outerR);
+                    float oz2 = (float) (c.z + Math.sin(a2) * outerR);
+                    float cy = (float) c.y;
+
+                    buffer.vertex(worldMat, ix1, cy, iz1).color(r, g, b, alpha);
+                    buffer.vertex(worldMat, ox1, cy, oz1).color(r, g, b, 0);
+                    buffer.vertex(worldMat, ox2, cy, oz2).color(r, g, b, 0);
+                    buffer.vertex(worldMat, ix2, cy, iz2).color(r, g, b, alpha);
+                }
             }
-        } else if (accessoryIndex == 2) {
-            float bob = (float) Math.sin((System.currentTimeMillis() % 2000L) / 2000.0 * Math.PI * 2.0) * 0.04f;
-            float haloY = headY + 0.18f + bob;
-            float innerR = 0.24f;
-            float outerR = 0.32f;
-            int segments = 36;
-
-            for (int i = 0; i < segments; i++) {
-                double a1 = (2.0 * Math.PI * i) / segments;
-                double a2 = (2.0 * Math.PI * (i + 1)) / segments;
-
-                float ix1 = (float) (Math.cos(a1) * innerR);
-                float iz1 = (float) (Math.sin(a1) * innerR);
-                float ox1 = (float) (Math.cos(a1) * outerR);
-                float oz1 = (float) (Math.sin(a1) * outerR);
-
-                float ix2 = (float) (Math.cos(a2) * innerR);
-                float iz2 = (float) (Math.sin(a2) * innerR);
-                float ox2 = (float) (Math.cos(a2) * outerR);
-                float oz2 = (float) (Math.sin(a2) * outerR);
-
-                buffer.vertex(mat, ix1, haloY, iz1).color(r, g, b, 200);
-                buffer.vertex(mat, ox1, haloY, oz1).color(r, g, b, 200);
-                buffer.vertex(mat, ox2, haloY, oz2).color(r, g, b, 200);
-                buffer.vertex(mat, ix2, haloY, iz2).color(r, g, b, 200);
-            }
-        } else if (accessoryIndex == 3) {
-            double baseAngle = (System.currentTimeMillis() % 3000L) / 3000.0 * Math.PI * 2.0;
-            float orbitR = 0.72f;
-            float s = 0.065f;
-
-            for (int orb = 0; orb < 3; orb++) {
-                double angle = baseAngle + (orb * Math.PI * 2.0 / 3.0);
-                float ox = (float) (Math.cos(angle) * orbitR);
-                float oz = (float) (Math.sin(angle) * orbitR);
-                float oy = 1.05f + (float) Math.sin(angle * 2.0) * 0.18f;
-
-                buffer.vertex(mat, ox - s, oy - s, oz - s).color(r, g, b, 220);
-                buffer.vertex(mat, ox - s, oy + s, oz - s).color(r, g, b, 220);
-                buffer.vertex(mat, ox + s, oy + s, oz - s).color(r, g, b, 220);
-                buffer.vertex(mat, ox + s, oy - s, oz - s).color(r, g, b, 220);
-
-                buffer.vertex(mat, ox - s, oy - s, oz + s).color(r, g, b, 150);
-                buffer.vertex(mat, ox + s, oy - s, oz + s).color(r, g, b, 150);
-                buffer.vertex(mat, ox + s, oy + s, oz + s).color(r, g, b, 150);
-                buffer.vertex(mat, ox - s, oy + s, oz + s).color(r, g, b, 150);
-
-                buffer.vertex(mat, ox - s, oy - s, oz - s).color(r, g, b, 190);
-                buffer.vertex(mat, ox - s, oy - s, oz + s).color(r, g, b, 190);
-                buffer.vertex(mat, ox - s, oy + s, oz + s).color(r, g, b, 190);
-                buffer.vertex(mat, ox - s, oy + s, oz - s).color(r, g, b, 190);
-
-                buffer.vertex(mat, ox + s, oy - s, oz - s).color(r, g, b, 190);
-                buffer.vertex(mat, ox + s, oy + s, oz - s).color(r, g, b, 190);
-                buffer.vertex(mat, ox + s, oy + s, oz + s).color(r, g, b, 190);
-                buffer.vertex(mat, ox + s, oy - s, oz + s).color(r, g, b, 190);
-            }
+            matrices.pop();
         }
 
-        matrices.pop();
+        // 2. Trails (неоновая лента за спиной при движении)
+        if (hasTrails) {
+            matrices.push();
+            matrices.translate(-camPos.x, -camPos.y, -camPos.z);
+            Matrix4f worldMat = matrices.peek().getPositionMatrix();
+
+            for (int i = 0; i < trailPoints.size() - 1; i++) {
+                TrailPoint p1 = trailPoints.get(i);
+                TrailPoint p2 = trailPoints.get(i + 1);
+                float life1 = Math.max(0f, 1f - (now - p1.time) / 650f);
+                float life2 = Math.max(0f, 1f - (now - p2.time) / 650f);
+                int a1 = (int) (life1 * 170);
+                int a2 = (int) (life2 * 170);
+                float h = 0.55f;
+
+                buffer.vertex(worldMat, (float) p1.x, (float) p1.y, (float) p1.z).color(r, g, b, a1);
+                buffer.vertex(worldMat, (float) p1.x, (float) p1.y + h, (float) p1.z).color(r, g, b, 0);
+                buffer.vertex(worldMat, (float) p2.x, (float) p2.y + h, (float) p2.z).color(r, g, b, 0);
+                buffer.vertex(worldMat, (float) p2.x, (float) p2.y, (float) p2.z).color(r, g, b, a2);
+            }
+            matrices.pop();
+        }
+
+        // 3. 3D-аксессуары
+        if (hasAccessories) {
+            double px = MathHelper.lerp(tickDelta, client.player.lastRenderX, client.player.getX()) - camPos.x;
+            double py = MathHelper.lerp(tickDelta, client.player.lastRenderY, client.player.getY()) - camPos.y;
+            double pz = MathHelper.lerp(tickDelta, client.player.lastRenderZ, client.player.getZ()) - camPos.z;
+
+            matrices.push();
+            matrices.translate(px, py, pz);
+            Matrix4f mat = matrices.peek().getPositionMatrix();
+            float headY = client.player.getStandingEyeHeight() + 0.28f;
+
+            if (accessoryIndex == 1) {
+                float radius = 0.58f;
+                float height = 0.30f;
+                int segments = 32;
+
+                for (int i = 0; i < segments; i++) {
+                    double a1 = (2.0 * Math.PI * i) / segments;
+                    double a2 = (2.0 * Math.PI * (i + 1)) / segments;
+
+                    float x1 = (float) (Math.cos(a1) * radius);
+                    float z1 = (float) (Math.sin(a1) * radius);
+                    float x2 = (float) (Math.cos(a2) * radius);
+                    float z2 = (float) (Math.sin(a2) * radius);
+
+                    buffer.vertex(mat, 0f, headY + height, 0f).color(r, g, b, 210);
+                    buffer.vertex(mat, x1, headY, z1).color(r, g, b, 110);
+                    buffer.vertex(mat, x2, headY, z2).color(r, g, b, 110);
+                    buffer.vertex(mat, 0f, headY + height, 0f).color(r, g, b, 210);
+                }
+            } else if (accessoryIndex == 2) {
+                float bob = (float) Math.sin((now % 2000L) / 2000.0 * Math.PI * 2.0) * 0.04f;
+                float haloY = headY + 0.18f + bob;
+                float innerR = 0.24f;
+                float outerR = 0.32f;
+                int segments = 36;
+
+                for (int i = 0; i < segments; i++) {
+                    double a1 = (2.0 * Math.PI * i) / segments;
+                    double a2 = (2.0 * Math.PI * (i + 1)) / segments;
+
+                    float ix1 = (float) (Math.cos(a1) * innerR);
+                    float iz1 = (float) (Math.sin(a1) * innerR);
+                    float ox1 = (float) (Math.cos(a1) * outerR);
+                    float oz1 = (float) (Math.sin(a1) * outerR);
+
+                    float ix2 = (float) (Math.cos(a2) * innerR);
+                    float iz2 = (float) (Math.sin(a2) * innerR);
+                    float ox2 = (float) (Math.cos(a2) * outerR);
+                    float oz2 = (float) (Math.sin(a2) * outerR);
+
+                    buffer.vertex(mat, ix1, haloY, iz1).color(r, g, b, 200);
+                    buffer.vertex(mat, ox1, haloY, oz1).color(r, g, b, 200);
+                    buffer.vertex(mat, ox2, haloY, oz2).color(r, g, b, 200);
+                    buffer.vertex(mat, ix2, haloY, iz2).color(r, g, b, 200);
+                }
+            } else if (accessoryIndex == 3) {
+                double baseAngle = (now % 3000L) / 3000.0 * Math.PI * 2.0;
+                float orbitR = 0.72f;
+                float s = 0.065f;
+
+                for (int orb = 0; orb < 3; orb++) {
+                    double angle = baseAngle + (orb * Math.PI * 2.0 / 3.0);
+                    float ox = (float) (Math.cos(angle) * orbitR);
+                    float oz = (float) (Math.sin(angle) * orbitR);
+                    float oy = 1.05f + (float) Math.sin(angle * 2.0) * 0.18f;
+
+                    buffer.vertex(mat, ox - s, oy - s, oz - s).color(r, g, b, 220);
+                    buffer.vertex(mat, ox - s, oy + s, oz - s).color(r, g, b, 220);
+                    buffer.vertex(mat, ox + s, oy + s, oz - s).color(r, g, b, 220);
+                    buffer.vertex(mat, ox + s, oy - s, oz - s).color(r, g, b, 220);
+
+                    buffer.vertex(mat, ox - s, oy - s, oz + s).color(r, g, b, 150);
+                    buffer.vertex(mat, ox + s, oy - s, oz + s).color(r, g, b, 150);
+                    buffer.vertex(mat, ox + s, oy + s, oz + s).color(r, g, b, 150);
+                    buffer.vertex(mat, ox - s, oy + s, oz + s).color(r, g, b, 150);
+
+                    buffer.vertex(mat, ox - s, oy - s, oz - s).color(r, g, b, 190);
+                    buffer.vertex(mat, ox - s, oy - s, oz + s).color(r, g, b, 190);
+                    buffer.vertex(mat, ox - s, oy + s, oz + s).color(r, g, b, 190);
+                    buffer.vertex(mat, ox - s, oy + s, oz - s).color(r, g, b, 190);
+
+                    buffer.vertex(mat, ox + s, oy - s, oz - s).color(r, g, b, 190);
+                    buffer.vertex(mat, ox + s, oy + s, oz - s).color(r, g, b, 190);
+                    buffer.vertex(mat, ox + s, oy + s, oz + s).color(r, g, b, 190);
+                    buffer.vertex(mat, ox + s, oy - s, oz + s).color(r, g, b, 190);
+                }
+            }
+            matrices.pop();
+        }
     }
     private void renderHud(DrawContext context, RenderTickCounter tickCounter) {
         MinecraftClient client = MinecraftClient.getInstance();
@@ -288,6 +387,10 @@ public class GeminiVisual implements ClientModInitializer {
 
         if (keystrokes) {
             renderKeystrokes(context, client, accent);
+        }
+
+        if (potionsHud) {
+            renderPotions(context, client, screenHeight, accent);
         }
 
         if (showArmor) {
@@ -358,6 +461,37 @@ public class GeminiVisual implements ClientModInitializer {
         }
     }
 
+    private void renderPotions(DrawContext context, MinecraftClient client, int screenHeight, int accent) {
+        Collection<StatusEffectInstance> effects = client.player.getStatusEffects();
+        if (effects.isEmpty()) return;
+
+        int x = 6;
+        int y = screenHeight / 2 - (effects.size() * 15) / 2;
+
+        for (StatusEffectInstance effect : effects) {
+            String name = effect.getEffectType().value().getName().getString();
+            int amp = effect.getAmplifier() + 1;
+            String lvl = amp > 1 ? " " + amp : "";
+
+            String timeStr;
+            if (effect.isInfinite()) {
+                timeStr = "∞";
+            } else {
+                int totalSec = effect.getDuration() / 20;
+                int min = totalSec / 60;
+                int sec = totalSec % 60;
+                timeStr = String.format("%d:%02d", min, sec);
+            }
+
+            String line = "§f" + name + lvl + " §7| §b" + timeStr;
+            int width = client.textRenderer.getWidth(line);
+
+            context.fill(x, y, x + width + 8, y + 13, 0x90000000);
+            context.fill(x, y, x + 2, y + 13, accent);
+            context.drawTextWithShadow(client.textRenderer, line, x + 5, y + 3, 0xFFFFFFFF);
+            y += 15;
+        }
+    }
     private void renderTargetCard(DrawContext context, MinecraftClient client, LivingEntity target, int screenWidth, int screenHeight, int accent) {
         int x = screenWidth / 2 + 14;
         int y = screenHeight / 2 + 12;
@@ -435,6 +569,7 @@ public class GeminiVisual implements ClientModInitializer {
             }
         }
     }
+
     private void renderKeystrokes(DrawContext context, MinecraftClient client, int accent) {
         int startX = 6;
         int startY = (watermark ? 23 : 6) + (showCoords ? 18 : 0);
@@ -495,6 +630,9 @@ public class GeminiVisual implements ClientModInitializer {
             json.addProperty("showCoords", showCoords);
             json.addProperty("showArmor", showArmor);
             json.addProperty("keystrokes", keystrokes);
+            json.addProperty("potionsHud", potionsHud);
+            json.addProperty("jumpCircles", jumpCircles);
+            json.addProperty("trails", trails);
             json.addProperty("accessoryIndex", accessoryIndex);
             json.addProperty("themeIndex", themeIndex);
 
@@ -523,6 +661,9 @@ public class GeminiVisual implements ClientModInitializer {
             if (json.has("showCoords")) showCoords = json.get("showCoords").getAsBoolean();
             if (json.has("showArmor")) showArmor = json.get("showArmor").getAsBoolean();
             if (json.has("keystrokes")) keystrokes = json.get("keystrokes").getAsBoolean();
+            if (json.has("potionsHud")) potionsHud = json.get("potionsHud").getAsBoolean();
+            if (json.has("jumpCircles")) jumpCircles = json.get("jumpCircles").getAsBoolean();
+            if (json.has("trails")) trails = json.get("trails").getAsBoolean();
             if (json.has("accessoryIndex")) {
                 int idx = json.get("accessoryIndex").getAsInt();
                 if (idx >= 0 && idx < ACCESSORY_NAMES.length) accessoryIndex = idx;
