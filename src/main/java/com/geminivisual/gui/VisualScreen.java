@@ -31,6 +31,7 @@ public class VisualScreen extends Screen {
         themeBtn = this.addDrawableChild(ButtonWidget.builder(getThemeLabel(), btn -> {
             GeminiVisual.nextTheme();
             btn.setMessage(getThemeLabel());
+            GeminiVisual.saveConfig();
         }).dimensions(left + panelW - 104, top + 6, 78, 18).build());
 
         // Кнопка закрытия [X]
@@ -68,6 +69,7 @@ public class VisualScreen extends Screen {
         ButtonWidget accBtn = this.addDrawableChild(ButtonWidget.builder(getAccessoryLabel(), btn -> {
             GeminiVisual.nextAccessory();
             btn.setMessage(getAccessoryLabel());
+            GeminiVisual.saveConfig();
         }).dimensions(col2X, startY + gap * 3, btnW, btnH).build());
         slots.add(new ModuleSlot(accBtn, col2X, startY + gap * 3, btnW, btnH, () -> GeminiVisual.accessoryIndex != 0));
     }
@@ -76,6 +78,7 @@ public class VisualScreen extends Screen {
         ButtonWidget btn = this.addDrawableChild(ButtonWidget.builder(getModuleLabel(name, state.getAsBoolean()), b -> {
             toggle.run();
             b.setMessage(getModuleLabel(name, state.getAsBoolean()));
+            GeminiVisual.saveConfig();
         }).dimensions(x, y, w, h).build());
         slots.add(new ModuleSlot(btn, x, y, w, h, state));
     }
@@ -112,7 +115,7 @@ public class VisualScreen extends Screen {
 
         // Заголовок
         context.drawTextWithShadow(this.textRenderer, "§lGeminiVisual", left + 12, top + 11, accent);
-        context.drawTextWithShadow(this.textRenderer, "§7v1.4", left + 88, top + 11, 0xFFAAAAAA);
+        context.drawTextWithShadow(this.textRenderer, "§7v1.5", left + 88, top + 11, 0xFFAAAAAA);
 
         // Заголовки категорий
         context.drawTextWithShadow(this.textRenderer, "§7HUD & INFO", left + 12, top + 34, 0xFF888899);
