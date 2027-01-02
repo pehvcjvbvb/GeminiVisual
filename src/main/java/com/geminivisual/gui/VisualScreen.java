@@ -23,7 +23,7 @@ public class VisualScreen extends Screen {
     protected void init() {
         slots.clear();
         int panelW = 310;
-        int panelH = 249;
+        int panelH = 276;
         int left = (this.width - panelW) / 2;
         int top = (this.height - panelH) / 2;
 
@@ -58,6 +58,8 @@ public class VisualScreen extends Screen {
                 () -> GeminiVisual.keystrokes, () -> GeminiVisual.keystrokes = !GeminiVisual.keystrokes);
         addModule("Potions HUD", col1X, startY + gap * 5, btnW, btnH,
                 () -> GeminiVisual.potionsHud, () -> GeminiVisual.potionsHud = !GeminiVisual.potionsHud);
+        addModule("Bow Charge", col1X, startY + gap * 6, btnW, btnH,
+                () -> GeminiVisual.bowCharge, () -> GeminiVisual.bowCharge = !GeminiVisual.bowCharge);
 
         // Правая колонка: World & View
         addModule("Fullbright", col2X, startY, btnW, btnH,
@@ -106,7 +108,7 @@ public class VisualScreen extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         int accent = GeminiVisual.getAccentColor();
         int panelW = 310;
-        int panelH = 249;
+        int panelH = 276;
         int left = (this.width - panelW) / 2;
         int top = (this.height - panelH) / 2;
 
@@ -121,7 +123,7 @@ public class VisualScreen extends Screen {
 
         // Заголовок
         context.drawTextWithShadow(this.textRenderer, "§lGeminiVisual", left + 12, top + 11, accent);
-        context.drawTextWithShadow(this.textRenderer, "§7v1.6", left + 88, top + 11, 0xFFAAAAAA);
+        context.drawTextWithShadow(this.textRenderer, "§7v1.7", left + 88, top + 11, 0xFFAAAAAA);
 
         // Заголовки категорий
         context.drawTextWithShadow(this.textRenderer, "§7HUD & INFO", left + 12, top + 34, 0xFF888899);
